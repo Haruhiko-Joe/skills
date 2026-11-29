@@ -1,11 +1,11 @@
 ---
 name: claude-delegation
-description: Submit a task to Claude Code (`claude -p`, Claude Opus by default) from Antigravity or Codex. Use only when the user explicitly asks for it: they name Claude or Claude Code, invoke this skill, ask to delegate the task to another agent, or ask to check Claude Code's setup. Never use it on your own judgment that a task (repository changes, debugging, code review, a long run, frontend UI, a second opinion) would suit Claude or is worth offloading; without an explicit request, do the work yourself. Covers permissions, model and effort, long runs, session continuation, and verification.
+description: "Submit a task to Claude Code (`claude -p`, Claude Fable 5.2 by default) from Antigravity or Codex. Use only when the user explicitly asks for it: they name Claude or Claude Code, invoke this skill, ask to delegate the task to another agent, or ask to check Claude Code's setup. Never use it on your own judgment that a task (repository changes, debugging, code review, a long run, frontend UI, a second opinion) would suit Claude or is worth offloading; without an explicit request, do the work yourself. Covers working in parallel with your own attempt or handing off, permissions, model and effort, long runs, session continuation, and verification."
 compatibility: Antigravity or Codex with a shell tool, jq, and an authenticated Claude Code CLI on PATH.
 license: MIT
 metadata:
   author: Joe
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Claude Delegation
@@ -32,7 +32,7 @@ Every task sent to Claude ends with this line, verbatim:
 
 ## Model
 
-Every run uses Claude Opus 5.5 (`claude-opus-5-5`) or Claude Fable 5.2 (`claude-fable-5-2`). Never Sonnet or Haiku. Opus 5.5 is the template default. Use Fable 5.2, Anthropic's most capable model, for the hardest reasoning, for long unattended runs, for planning work that other agents will carry out, and whenever the user asks for it.
+Every run uses Claude Opus 5.5 (`claude-opus-5-5`) or Claude Fable 5.2 (`claude-fable-5-2`). Never Sonnet or Haiku. Fable 5.2, Anthropic's most capable model, is the template default. Use Opus 5.5 only when the user asks for it or when Fable 5.2 is unavailable.
 
 The templates set `M`, pass `--model $M`, and point `CLAUDE_CODE_SUBAGENT_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL`, and `ANTHROPIC_DEFAULT_HAIKU_MODEL` at `$M`. Without those three variables Claude Code runs its background helper calls on Haiku and may run subagents on a smaller model. The result line prints `models:`; it should list only the chosen model. To spend less, lower `--effort`. If neither model is available, report that to the user rather than falling back.
 
@@ -54,15 +54,38 @@ The same routing table appears in all three delegation skills. It applies only a
 
 | Task | Send to | Why |
 |---|---|---|
-| Math, algorithms, proofs, complexity-critical code, once the problem is fully defined | Codex (`gpt-6-astra`) | Rigorous, careful derivations and solutions. Quality depends on the problem statement: before sending, write down inputs, constraints, objective, edge cases, and what must be proved or measured |
+| Math, algorithms, proofs, complexity-critical code, once the problem is fully defined | Codex (`gpt-6.2-astra`) | Rigorous, careful derivations and solutions. Quality depends on the problem statement: before sending, write down inputs, constraints, objective, edge cases, and what must be proved or measured |
 | Prose that people read: docs, articles, release notes, emails, UI copy, Chinese text; rewriting and translation. Also security and vulnerability audits, open-ended research, and a second opinion on complex architecture or code | Antigravity (Gemini 4 Carbon) | Natural, human-sounding writing; Carbon also explores hypotheses deeply and checks its own work against edge cases, which suits vulnerability audits, open-ended research, and independent reviews of architecture or code. Also suits high-volume batches at lower effort, since the subscription quota is generous |
 | Multi-step changes in a real repository carried through to passing checks; debugging; code review; long unattended runs; loosely specified tasks that need judgment; charts, screenshots, and frontend UI | Claude (Opus 5.5 or Fable 5.2) | Strong at end-to-end agentic coding and review in large codebases, at catching details that don't add up, and at reporting plainly what it did and what is still open |
 
 Split mixed tasks along these lines, for example: Codex designs and proves the algorithm, Claude integrates it into the codebase, Antigravity audits the security boundary or writes the user-facing docs. Do not send prose to Codex, and do not send under-specified math to anyone; define the problem first.
 
+## Work in parallel or hand off
+
+Before sending the task, choose one of two ways to use Claude:
+
+- Work in parallel: you and Claude each do the whole task independently. Then you compare the two results and deliver one result that takes the best of both.
+- Hand off: Claude does the task and you do not. You still answer its questions, verify its result, and report it.
+
+The user's wording decides first. "Do it together with Claude", "race Claude", "have Claude do it too", "一起做", and "赛马" ask for parallel work. "Give it to Claude", "let Claude do it while you do something else", and "交给 Claude" ask for a hand-off. When the wording does not say, decide by whether a second independent attempt could change the result:
+
+- Work in parallel when finding a good answer is the hard part, or when one missed finding matters: the root cause of a bug with several possible explanations, a design or an architecture, an algorithm or a proof, a code review or an audit, research, a draft of a text. Two different models find partly different things, so the two results together cover more than either one.
+- Hand off when the instructions already determine the result (a mechanical edit, a format conversion, a lookup, a batch that follows a fixed procedure), when the approach is settled and a decisive acceptance check exists, when the task acts on the outside world and must happen once (a deploy, a migration, a push, a message), or when the user wants you free for other work.
+
+If neither clearly applies, work in parallel. The user has the token budget for two attempts and would rather pay for the second one than lose what it would have found.
+
+How to work in parallel:
+
+1. Send Claude the task as the user stated it, with the same requirements, acceptance criteria, and established facts that you have. Leave out your own hypothesis, plan, and partial answer: an agent that is shown a conclusion tends to confirm it.
+2. Start Claude in the background (see Host notes) and do the task yourself while it runs. Reach your own result before you read Claude's result or its log.
+3. Two agents share one workspace, so only one of them may edit it. Tell Claude in the task that it must not change any files. It returns its diagnosis, design, findings, or patch in its final message. You keep your own attempt out of the files as well until the comparison is done, unless the user told you to start editing.
+4. Compare the two results. Look for what Claude has that you lack: a case that you missed, a simpler method, a defect that you did not see, a better sentence. Where the two differ, settle it with evidence, such as a test, a small input that separates the two answers, the code itself, or a check of the proof step. Do not settle it by keeping your own version or by taking the more confident wording. Agreement raises confidence but is not proof, because different models often make the same mistake; the acceptance check still has to pass.
+5. If no check can settle a difference, continue Claude's session (see Work with Claude): give it the specific point and your evidence, and ask it to defend or revise its answer. Stop after one or two rounds. If what remains is a matter of the user's preference, describe the trade-off and let the user decide.
+6. Deliver one result. For code, pick one coherent version, bring over only the improvements that still fit it, and rerun the checks on the combined result, because parts that each work alone can fail together. Tell the user what both attempts agreed on, what you took from Claude, and where the two differed and how you settled it.
+
 ## Decide what to submit
 
-Good fits: code changes in a real repository carried through to passing checks, debugging, code review, long unattended runs, loosely specified tasks that need judgment, analysis of charts or screenshots, and frontend UI. For pure math or algorithms, or for polished prose, see the routing table above. Keep evolving requirements and decisions with the user. Handle the work yourself when the handoff would cost more than the task.
+Good fits: code changes in a real repository carried through to passing checks, debugging, code review, long unattended runs, loosely specified tasks that need judgment, analysis of charts or screenshots, and frontend UI. For pure math or algorithms, or for polished prose, see the routing table above. Keep evolving requirements and decisions with the user.
 
 Read-only tasks can run in parallel. Run one writing task per workspace at a time.
 
@@ -97,7 +120,7 @@ Send the task through stdin with a quoted heredoc whose delimiter does not occur
 ```bash
 [ -z "$AGENT_BRIDGE_PARENT" ] || { echo "refused: nested cross-agent delegation"; exit 1; }
 mkdir -p ~/.agent-bridge/logs/claude; LOG=~/.agent-bridge/logs/claude/$(date +%Y%m%d-%H%M%S)-$$.jsonl
-M=claude-opus-5-5
+M=claude-fable-5-2
 AGENT_BRIDGE_PARENT=1 CLAUDE_CODE_SUBAGENT_MODEL=$M ANTHROPIC_DEFAULT_SONNET_MODEL=$M ANTHROPIC_DEFAULT_HAIKU_MODEL=$M \
   claude -p --model $M --output-format stream-json --verbose --disable-slash-commands --permission-mode auto <<'CLAUDE_TASK' >"$LOG" 2>"$LOG.err"
 <context>
@@ -126,7 +149,7 @@ Always pass a mode: the user's Claude settings may default to a different one. P
 
 Options:
 
-- Model: `M=claude-opus-5-5` (template default) or `M=claude-fable-5-2`. No other models.
+- Model: `M=claude-fable-5-2` (template default) or `M=claude-opus-5-5`. No other models.
 - `--effort <level>`: `low`, `medium`, `high`, `xhigh`, or `max`; omit to keep the user's default. Effort is the main control for depth and cost. Opus 5.5: `low` for lookups and mechanical edits, `medium` for routine work, `high` or above only for hard problems. Fable 5.2: `high` for hard coding, research, and long unattended runs; most of its gain is already there at `high`, so use `xhigh` only for the hardest long-running work.
 - `--add-dir <dir>`: allow access to another directory (repeatable).
 - `--json-schema <schema>`: constrain the final result when a later step parses it.
@@ -149,7 +172,7 @@ You are the delegated agent's user. A print-mode run is one turn of a conversati
 - It stopped with work left, or the result reads like a progress report. Resume and name the open items.
 
 ```bash
-M=claude-opus-5-5
+M=claude-fable-5-2
 AGENT_BRIDGE_PARENT=1 CLAUDE_CODE_SUBAGENT_MODEL=$M ANTHROPIC_DEFAULT_SONNET_MODEL=$M ANTHROPIC_DEFAULT_HAIKU_MODEL=$M \
   claude -p --model $M --output-format stream-json --verbose --disable-slash-commands --permission-mode auto --resume <session-id> <<'CLAUDE_TASK' >"$LOG" 2>"$LOG.err"
 Approved. Implement the plan and run the test. Keep the public function names unchanged.

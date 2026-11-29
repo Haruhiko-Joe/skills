@@ -67,7 +67,7 @@ There is no profile option. `config: { profile: "x" }` now fails with "legacy `p
 
 ```typescript
 const thread = codex.startThread({
-  model: "gpt-6-astra",
+  model: "gpt-6.2-astra",
   workingDirectory: "/path/to/repo",
   skipGitRepoCheck: true,
   sandboxMode: "workspace-write",
@@ -84,14 +84,14 @@ const threadId = thread.id;
 
 // Resume (threads are stored in ~/.codex/sessions). Thread options are not
 // persisted with the thread: pass workingDirectory etc. again.
-const resumed = codex.resumeThread(threadId!, { workingDirectory: "/path/to/repo" });
+const resumed = codex.resumeThread(threadId!, { model: "gpt-6.2-astra", workingDirectory: "/path/to/repo" });
 ```
 
 `ThreadOptions`:
 
 | Option | Values |
 |---|---|
-| `model` | Model ID, e.g. `gpt-6-astra` |
+| `model` | Model ID, e.g. `gpt-6.2-astra` |
 | `workingDirectory` | Passed as `--cd` |
 | `additionalDirectories` | Extra writable dirs (`--add-dir`) |
 | `skipGitRepoCheck` | Codex refuses non-Git directories unless `true` |
@@ -175,13 +175,13 @@ from openai_codex import Codex, AsyncCodex, CodexConfig, Sandbox
 
 # Synchronous: starts app-server and initializes in __init__
 with Codex() as codex:
-    thread = codex.thread_start(model="gpt-6-astra", sandbox=Sandbox.workspace_write)
+    thread = codex.thread_start(model="gpt-6.2-astra", sandbox=Sandbox.workspace_write)
     result = thread.run("Diagnose the test failure")
     print(result.final_response)
 
 # Asynchronous: initializes on context entry (or first awaited call)
 async with AsyncCodex() as codex:
-    thread = await codex.thread_start(model="gpt-6-astra")
+    thread = await codex.thread_start(model="gpt-6.2-astra")
     result = await thread.run("Implement the fix")
     print(result.final_response)
 ```
@@ -206,7 +206,7 @@ Other client methods: `models(include_hidden=False)`, `account()`, `logout()`, `
 from openai_codex import ApprovalMode, Sandbox
 
 thread = codex.thread_start(
-    model="gpt-6-astra",
+    model="gpt-6.2-astra",
     cwd="/path/to/repo",
     developer_instructions=my_instruction,
     approval_mode=ApprovalMode.auto_review,
@@ -254,7 +254,7 @@ result = thread.run(
     output_schema=my_schema,                         # JSON Schema dict; final_response is JSON text
     effort=ReasoningEffort.high,                     # none|minimal|low|medium|high|xhigh|max|ultra
     summary=ReasoningSummary.model_validate("concise"),  # auto|concise|detailed|none
-    model="gpt-6-astra",
+    model="gpt-6.2-astra",
     cwd="/path/to/repo",
     sandbox=Sandbox.read_only,                       # applies to this and later turns
     approval_mode=ApprovalMode.deny_all,
@@ -322,7 +322,7 @@ A plain `str` is shorthand for `TextInput`. `SkillInput(name, path)` invokes a s
 Both SDKs read the same config layers: `~/.codex/config.toml`, then a profile file if selected, then the trusted project's `.codex/config.toml`, then CLI/SDK overrides.
 
 ```toml
-model = "gpt-6-astra"
+model = "gpt-6.2-astra"
 model_reasoning_effort = "high"
 model_reasoning_summary = "concise"
 approval_policy = "never"
@@ -339,7 +339,7 @@ writable_roots = ["/tmp/build"]
 
 | Key | Values |
 |---|---|
-| `model` | Always `gpt-6-astra`, for every agent and subagent, checkers and fan-out workers included. The other GPT-6 models (`gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-luna`) write noticeably worse, unnatural prose; do not use them. Set it explicitly rather than relying on the account default |
+| `model` | Set `gpt-6.2-astra` explicitly for each agent. Pin subagents with `agents.default_subagent_model`, including checkers and fan-out workers |
 | `model_reasoning_effort` | `low` / `medium` / `high` / `xhigh` / `max` / `ultra`, as advertised by the model. `ultra` uses subagents (set `default_subagent_model` so they also run on Astra). Lower effort, not a smaller model, is the way to cut cost |
 | `model_reasoning_summary` | `auto` / `concise` / `detailed` / `none` |
 | `approval_policy` | `on-request` / `never` / `{ granular = { ... } }`. `on-failure` is deprecated, `untrusted` unsupported |
@@ -368,7 +368,7 @@ hooks = true
 [agents]
 enabled = true
 max_concurrent_threads_per_session = 4     # excludes the primary thread
-default_subagent_model = "gpt-6-astra"   # never a smaller GPT-6 model
+default_subagent_model = "gpt-6.2-astra"   # never a smaller GPT-6 model
 default_subagent_reasoning_effort = "high"
 
 # MCP servers
@@ -470,7 +470,7 @@ export class MyAgent {
         : {},
     );
     this.baseThreadOptions = {
-      model: options.model ?? "gpt-6-astra",
+      model: options.model ?? "gpt-6.2-astra",
       modelReasoningEffort: options.reasoningEffort ?? "high",
       sandboxMode: "workspace-write",
       approvalPolicy: "never",
@@ -535,7 +535,7 @@ class MyAgent:
 
     def __init__(
         self,
-        model: str = "gpt-6-astra",
+        model: str = "gpt-6.2-astra",
         effort: ReasoningEffort = ReasoningEffort.high,
         developer_instructions: str | None = None,
     ) -> None:

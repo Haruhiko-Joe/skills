@@ -1,11 +1,11 @@
 ---
 name: codex-delegation
-description: Submit a task to Codex CLI from Claude Code or Antigravity with `codex exec`. Use only when the user explicitly asks for it: they name Codex, invoke `/codex-delegation`, ask to delegate the task to another agent, or ask to check Codex's setup or recent runs. Never use it on your own judgment that a task (math, algorithms, proofs, code review, a second opinion) would suit Codex or is worth offloading; without an explicit request, do the work yourself. Covers permissions, reasoning effort, background runs, session continuation, code review, and verification.
+description: "Submit a task to Codex CLI from Claude Code or Antigravity with `codex exec`. Use only when the user explicitly asks for it: they name Codex, invoke `/codex-delegation`, ask to delegate the task to another agent, or ask to check Codex's setup or recent runs. Never use it on your own judgment that a task (math, algorithms, proofs, code review, a second opinion) would suit Codex or is worth offloading; without an explicit request, do the work yourself. Covers working in parallel with your own attempt or handing off, permissions, reasoning effort, background runs, session continuation, code review, and verification."
 compatibility: Claude Code or Antigravity with a shell tool and an authenticated Codex CLI 0.165.0 or later on PATH.
 license: MIT
 metadata:
   author: Joe
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Codex Delegation
@@ -30,7 +30,7 @@ Every task sent to Codex ends with this line, verbatim:
 
 ## Model
 
-Every run uses `gpt-6-astra`, and so do the subagents Codex spawns inside it: pass `-m gpt-6-astra -c agents.default_subagent_model="gpt-6-astra"` on every `exec`, `review`, `resume`, and `fork`, as the templates below do. Never delegate to another OpenAI model (`gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-luna`, or older), not even for small or cheap tasks: their output quality is poor and their prose is unnatural. To spend less, lower `model_reasoning_effort` instead. If `gpt-6-astra` is unavailable, report that to the user rather than falling back to another model.
+Pin both the main agent and its subagents on every `exec`, `review`, `resume`, and `fork` with `-m gpt-6.2-astra -c agents.default_subagent_model="gpt-6.2-astra"`. For cheaper runs, lower `model_reasoning_effort`. If the pinned model is unavailable, report that to the user.
 
 ## Setup
 
@@ -50,17 +50,40 @@ The same routing table appears in all three delegation skills. It applies only a
 
 | Task | Send to | Why |
 |---|---|---|
-| Math, algorithms, proofs, complexity-critical code, once the problem is fully defined | Codex (`gpt-6-astra`) | Rigorous, careful derivations and solutions. Quality depends on the problem statement: before sending, write down inputs, constraints, objective, edge cases, and what must be proved or measured |
+| Math, algorithms, proofs, complexity-critical code, once the problem is fully defined | Codex (`gpt-6.2-astra`) | Rigorous, careful derivations and solutions. Quality depends on the problem statement: before sending, write down inputs, constraints, objective, edge cases, and what must be proved or measured |
 | Prose that people read: docs, articles, release notes, emails, UI copy, Chinese text; rewriting and translation. Also security and vulnerability audits, open-ended research, and a second opinion on complex architecture or code | Antigravity (Gemini 4 Carbon) | Natural, human-sounding writing; Carbon also explores hypotheses deeply and checks its own work against edge cases, which suits vulnerability audits, open-ended research, and independent reviews of architecture or code. Also suits high-volume batches at lower effort, since the subscription quota is generous |
 | Multi-step changes in a real repository carried through to passing checks; debugging; code review; long unattended runs; loosely specified tasks that need judgment; charts, screenshots, and frontend UI | Claude (Opus 5.5 or Fable 5.2) | Strong at end-to-end agentic coding and review in large codebases, at catching details that don't add up, and at reporting plainly what it did and what is still open |
 
 Split mixed tasks along these lines, for example: Codex designs and proves the algorithm, Claude integrates it into the codebase, Antigravity audits the security boundary or writes the user-facing docs. Do not send prose to Codex, and do not send under-specified math to anyone; define the problem first.
 
+## Work in parallel or hand off
+
+Before sending the task, choose one of two ways to use Codex:
+
+- Work in parallel: you and Codex each do the whole task independently. Then you compare the two results and deliver one result that takes the best of both.
+- Hand off: Codex does the task and you do not. You still answer its questions, verify its result, and report it.
+
+The user's wording decides first. "Do it together with Codex", "race Codex", "have Codex do it too", "一起做", and "赛马" ask for parallel work. "Give it to Codex", "let Codex do it while you do something else", and "交给 Codex" ask for a hand-off. When the wording does not say, decide by whether a second independent attempt could change the result:
+
+- Work in parallel when finding a good answer is the hard part, or when one missed finding matters: the root cause of a bug with several possible explanations, a design or an architecture, an algorithm or a proof, a code review or an audit, research, a draft of a text. Two different models find partly different things, so the two results together cover more than either one.
+- Hand off when the instructions already determine the result (a mechanical edit, a format conversion, a lookup, a batch that follows a fixed procedure), when the approach is settled and a decisive acceptance check exists, when the task acts on the outside world and must happen once (a deploy, a migration, a push, a message), or when the user wants you free for other work.
+
+If neither clearly applies, work in parallel. The user has the token budget for two attempts and would rather pay for the second one than lose what it would have found.
+
+How to work in parallel:
+
+1. Send Codex the task as the user stated it, with the same requirements, acceptance criteria, and established facts that you have. Leave out your own hypothesis, plan, and partial answer: an agent that is shown a conclusion tends to confirm it.
+2. Start Codex in the background (see Host notes) and do the task yourself while it runs. Reach your own result before you read Codex's result or its log.
+3. Two agents share one workspace, so only one of them may edit it. Run Codex with `-s read-only`. It returns its diagnosis, design, findings, or patch in its final message. You keep your own attempt out of the files as well until the comparison is done, unless the user told you to start editing.
+4. Compare the two results. Look for what Codex has that you lack: a case that you missed, a simpler method, a defect that you did not see, a better sentence. Where the two differ, settle it with evidence, such as a test, a small input that separates the two answers, the code itself, or a check of the proof step. Do not settle it by keeping your own version or by taking the more confident wording. Agreement raises confidence but is not proof, because different models often make the same mistake; the acceptance check still has to pass.
+5. If no check can settle a difference, continue Codex's session (see Continue a session): give it the specific point and your evidence, and ask it to defend or revise its answer. Stop after one or two rounds. If what remains is a matter of the user's preference, describe the trade-off and let the user decide.
+6. Deliver one result. For code, pick one coherent version, bring over only the improvements that still fit it, and rerun the checks on the combined result, because parts that each work alone can fail together. Tell the user what both attempts agreed on, what you took from Codex, and where the two differed and how you settled it.
+
 ## Decide what to submit
 
-Submit a bounded task whose result you can review. Best fits: math and algorithm problems, proofs, and complexity-critical code with a complete problem definition; also independent code review. Do not send prose for people to read; see the routing table above. Keep evolving requirements and decisions with the user. Handle the work locally when the handoff would cost more than the task itself.
+Submit a bounded task whose result you can review. Best fits: math and algorithm problems, proofs, and complexity-critical code with a complete problem definition; also independent code review. Do not send prose for people to read; see the routing table above. Keep evolving requirements and decisions with the user.
 
-Read-only tasks can run in parallel. Run one writing task per workspace at a time; `--worktree` runs a task in a managed Git worktree when parallel writes are needed. Never widen permissions to get past a failure without the user's authorization.
+Read-only tasks can run in parallel. Run one writing task per workspace at a time. Never widen permissions to get past a failure without the user's authorization.
 
 ## Write the task
 
@@ -96,7 +119,7 @@ Always pass `-s` explicitly: the user's Codex config may default to a wider sand
 ```bash
 [ -z "$AGENT_BRIDGE_PARENT" ] || { echo "refused: nested cross-agent delegation"; exit 1; }
 mkdir -p ~/.agent-bridge/logs/codex; LOG=~/.agent-bridge/logs/codex/$(date +%Y%m%d-%H%M%S)-$$.log
-AGENT_BRIDGE_PARENT=1 codex exec -s read-only -m gpt-6-astra -c agents.default_subagent_model="gpt-6-astra" --skip-git-repo-check - <<'CODEX_TASK' 2>"$LOG"
+AGENT_BRIDGE_PARENT=1 codex exec -s read-only -m gpt-6.2-astra -c agents.default_subagent_model="gpt-6.2-astra" --skip-git-repo-check - <<'CODEX_TASK' 2>"$LOG"
 Problem: given n closed intervals [l_i, r_i], find the size of the largest subset in which every two intervals share at least one point.
 Input: 1 <= n <= 2*10^5; integers 0 <= l_i <= r_i <= 10^9; intervals may repeat; touching endpoints count as sharing a point.
 Required: an O(n log n) algorithm, a proof that it is correct, and a Python function solve(intervals) -> int.
@@ -139,7 +162,7 @@ Progress of a running task: `tail -n 20 "$LOG"`. See Host notes for timeouts and
 
 ```bash
 [ -z "$AGENT_BRIDGE_PARENT" ] || { echo "refused: nested cross-agent delegation"; exit 1; }
-AGENT_BRIDGE_PARENT=1 codex exec review -m gpt-6-astra -c agents.default_subagent_model="gpt-6-astra" --uncommitted - <<'CODEX_TASK' 2>"$LOG"
+AGENT_BRIDGE_PARENT=1 codex exec review -m gpt-6.2-astra -c agents.default_subagent_model="gpt-6.2-astra" --uncommitted - <<'CODEX_TASK' 2>"$LOG"
 Focus on concurrency and error handling in the payment module.
 CODEX_TASK
 ```
@@ -154,12 +177,12 @@ The log header contains `session id: <uuid>`. Resume it so Codex keeps its conte
 
 ```bash
 [ -z "$AGENT_BRIDGE_PARENT" ] || { echo "refused: nested cross-agent delegation"; exit 1; }
-AGENT_BRIDGE_PARENT=1 codex exec resume <session-id> -m gpt-6-astra -c agents.default_subagent_model="gpt-6-astra" --skip-git-repo-check -c sandbox_mode="workspace-write" - <<'CODEX_TASK' 2>"$LOG"
+AGENT_BRIDGE_PARENT=1 codex exec resume <session-id> -m gpt-6.2-astra -c agents.default_subagent_model="gpt-6.2-astra" --skip-git-repo-check -c sandbox_mode="workspace-write" - <<'CODEX_TASK' 2>"$LOG"
 The acceptance check failed for the empty-input case. Fix it and rerun the relevant check.
 CODEX_TASK
 ```
 
-`codex exec fork <session-id> -m gpt-6-astra "<prompt>"` tries an alternative from the same starting point in a new session. Resumed sessions keep their earlier instructions; start a fresh task when that framing no longer fits.
+`codex exec fork <session-id> -m gpt-6.2-astra -c agents.default_subagent_model="gpt-6.2-astra" "<prompt>"` tries an alternative from the same starting point in a new session. Resumed sessions keep their earlier instructions; start a fresh task when that framing no longer fits.
 
 ## Verify
 
@@ -171,4 +194,4 @@ Recent runs: `ls -t ~/.agent-bridge/logs/codex | head`. Each file's header ident
 
 ## References
 
-Checked against Codex CLI 0.167.0 on 2026-11-10: the model pin and the nesting guard by test runs; `exec review`, `fork`, `--worktree`, `--approve-for-me`, and `--output-schema` from `codex exec --help` only. CLI: [non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode), [config reference](https://learn.chatgpt.com/codex/config-file/config-reference), [changelog](https://learn.chatgpt.com/docs/changelog). Prompting: [Using GPT-6](https://developers.openai.com/api/docs/guides/prompt-guidance), [Rethinking skills and prompts for GPT-6 Astra](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra), [Codex prompting](https://learn.chatgpt.com/docs/prompting).
+Codex CLI 0.170.0 listed `gpt-6.2-astra` in `codex debug models` on 2026-11-19. Earlier checks against CLI 0.167.0 on 2026-11-10 covered the previous model pin and nesting guard by test runs; `exec review`, `fork`, `--approve-for-me`, and `--output-schema` from `codex exec --help` only. CLI: [non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode), [config reference](https://learn.chatgpt.com/codex/config-file/config-reference), [changelog](https://learn.chatgpt.com/docs/changelog). Prompting: [Using GPT-6](https://developers.openai.com/api/docs/guides/prompt-guidance), [Rethinking skills and prompts for GPT-6 Astra](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra), [Codex prompting](https://learn.chatgpt.com/docs/prompting).

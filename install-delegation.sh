@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Copy each delegation skill into the two hosts that call it (never into the host it delegates to).
+# web-delegation goes into all three hosts: it delegates to the ChatGPT and Gemini web apps.
 # Rerun after editing a skill to refresh the copies.
 # Usage: ./install-delegation.sh [--force]
 #   --force  replace an existing skill directory of the same name
@@ -33,6 +34,7 @@ install_skill claude-delegation "$agy_dir"
 install_skill codex-delegation  "$agy_dir"
 install_skill claude-delegation "$codex_dir"
 install_skill agy-delegation    "$codex_dir"
+for dir in "$claude_dir" "$agy_dir" "$codex_dir"; do install_skill web-delegation "$dir"; done
 
 # A host must not see a skill that delegates to itself. Codex also reads ~/.agents/skills.
 for target in "$claude_dir/claude-delegation" "$agy_dir/agy-delegation" \

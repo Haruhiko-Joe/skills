@@ -32,6 +32,18 @@
 - [claude-delegation](claude-delegation/)：代码实现、调试、评审、仓库分析
 - [codex-delegation](codex-delegation/)：代码实现、调查、算法、评审
 
+### web-delegation
+
+让本地 agent 用上只在网页端才有的功能：ChatGPT 的 GPT-6 Pro 和 Deep research，Gemini 的 Deep Research。主 agent 写提示词，然后用 `codex exec` 启动一个 Codex（GPT-6.2 Sol），由它打开你已登录的 Chrome，在网页上选好模式、提交提示词、等结果，再把结果存成文件交回来。你点名要用时会触发；主 agent 觉得任务超出自己本地能做好的范围时，也可以提议「要不我让 Pro 来做」「我跑个 deep research」，或者不问直接去做。
+
+`./install-delegation.sh` 会把它装进三家的 skill 目录。用之前你需要自己做一次设置：在 ChatGPT 桌面应用的 Settings → Computer Use 里装好 Chrome，然后在 Manage 里把 `chatgpt.com` 和 `gemini.google.com` 加进允许列表。
+
+实测状态（2026-11-30，Codex CLI 0.172.0）：GPT-6 Pro 完整跑通；ChatGPT 的 Deep research 能提交并开始调研，保存报告这一步还没有验证；Gemini 的 Deep Research 提交失败，原因还没有查明。一次只跑一个任务，同时跑多个时标签页会互相干扰。
+
+OpenAI 的使用条款禁止「自动或以程序方式提取数据或输出」，Google 的条款禁止违反 robots.txt 的自动访问，所以用不用由你自己判断。
+
+- [web-delegation](web-delegation/)
+
 ### rebuttal-writing
 
 学术会议论文审稿回复（Rebuttal / Author Response，如 ICLR、NeurIPS、ICML、CVPR、ACL 等）的写作与核查指南。涵盖 `W -> Q` 严格排序、提炼审稿人真实质疑、数据表格自包含（假设审稿人不看修订稿）、多评判模型交叉核验加分歧全量人工核验、常见质疑回应模板、论文与 `pdfdiff` 一致性核查，以及 OpenReview 公式转义检查。

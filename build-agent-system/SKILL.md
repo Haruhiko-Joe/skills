@@ -360,7 +360,7 @@ Agent calls can fail due to rate limits, network issues, or malformed output. De
 
 Multi-agent systems multiply API costs. Keep this under control:
 
-- Models are fixed per vendor: Claude Opus 5.5 or Fable 5.2, OpenAI `gpt-6.2-astra`, Google Gemini 4 Carbon (`gemini-4-carbon`). Never use Sonnet, Haiku, Gemini 4 Argon, Gemini Flash, or the other GPT-6 models, not even for checkers or fan-out workers; cut cost with lower effort instead.
+- Models are fixed per vendor: Claude Opus 5.5 or Fable 5.2, OpenAI `gpt-6.3-astra`, Google Gemini 4 Carbon (`gemini-4-carbon`). Never use Sonnet, Haiku, Gemini 4 Argon, Gemini Flash, or the other GPT-6 models, not even for checkers or fan-out workers; cut cost with lower effort instead.
 - Lower effort before switching models: `effort` (Claude), `model_reasoning_effort` (Codex), and the thinking level (Antigravity) control depth and cost.
 - Cap runaway loops: `maxTurns` / `max_turns` and `maxBudgetUsd` (Claude, which also covers subagent spend), `BudgetConfig` limits on model calls, tool calls, and tokens (Antigravity, reported through `stop_reason`). Codex has no turn cap in the SDK; bound it in your own loop.
 - Track cost per Agent: `total_cost_usd` on the Claude result message, token `usage` on Codex turns, token usage on Antigravity responses (no USD). Log per-Agent totals to find the most expensive step.
@@ -397,15 +397,15 @@ All three are full agent runtimes. The choice depends on the model you want, the
 
 | Dimension | Claude (Anthropic) | OpenAI | Google |
 |-----------|-------------------|--------|--------|
-| **Models to use** | Opus 5.5 (`claude-opus-5-5`) or Fable 5.2 (`claude-fable-5-2`) only | `gpt-6.2-astra` only | Gemini 4 Carbon (`gemini-4-carbon`) only |
-| **Depth control** | `effort` (`low`–`max`), thinking always on. API default is `medium` on Opus 5.5 and `high` on Fable 5.2, so set it explicitly | `model_reasoning_effort` (`low`–`ultra`) | Thinking level (`low`, `medium`, `high`; API default is `medium`, so set it explicitly) |
+| **Models to use** | Opus 5.5 (`claude-opus-5-5`) or Fable 5.2 (`claude-fable-5-2`) only | `gpt-6.3-astra` only | Gemini 4 Carbon (`gemini-4-carbon`) only |
+| **Depth control** | `effort` (`low`–`max`), thinking always on. API default is `medium` on Opus 5.5 and `high` on Fable 5.2, so set it explicitly | `model_reasoning_effort` (`low`–`ultra`, plus `persistent` for long unattended runs) | Thinking level (`low`, `medium`, `high`; API default is `medium`, so set it explicitly) |
 | **Cost control** | Lower `effort`; Opus 5.5 as the default, Fable 5.2 for the hardest reasoning, planning, and long unattended runs | Lower effort | Lower thinking level |
 
 Assign each Agent in the system to the model that fits its role:
 
 | Agent role | Model | Why |
 |---|---|---|
-| Solves math or algorithm problems, writes proofs or complexity-critical code from a complete specification | `gpt-6.2-astra` (Codex SDK) | Rigorous, careful solutions when the problem is fully defined. Have an upstream Agent (or your code) produce the full statement first: inputs, constraints, objective, edge cases, what must be proved |
+| Solves math or algorithm problems, writes proofs or complexity-critical code from a complete specification | `gpt-6.3-astra` (Codex SDK) | Rigorous, careful solutions when the problem is fully defined. Have an upstream Agent (or your code) produce the full statement first: inputs, constraints, objective, edge cases, what must be proved |
 | Writes prose that people will read (docs, reports, copy, Chinese text; rewriting and translation); also security and vulnerability audits, open-ended research, and independent reviews of complex architecture or code | Gemini 4 Carbon (Antigravity SDK) | Natural, human-sounding writing; Carbon also explores hypotheses deeply and checks its own work against edge cases, which suits vulnerability audits, open-ended research, and design or code review |
 | Implements and debugs in a real repository, reviews code, runs long unattended, or handles loosely specified work that needs judgment; reads charts and screenshots; builds frontend UI | Claude Opus 5.5 (Claude Agent SDK) | Strong at end-to-end agentic coding and review in large codebases, catches details that don't add up, reports plainly what it did and what remains |
 | Orchestrator / Checker | Claude Fable 5.2 or Opus 5.5, or the allowed model of the SDK you use | Judgment over other Agents' output; a Checker should not be weaker than the Agent it checks. Anthropic reports good results with Fable 5.2 as planner and orchestrator for other models |

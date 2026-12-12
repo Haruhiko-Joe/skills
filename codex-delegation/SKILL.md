@@ -30,7 +30,7 @@ Every task sent to Codex ends with this line, verbatim:
 
 ## Model
 
-Pin both the main agent and its subagents on every `exec`, `review`, `resume`, and `fork` with `-m gpt-6.2-astra -c agents.default_subagent_model="gpt-6.2-astra"`. For cheaper runs, lower `model_reasoning_effort`. If the pinned model is unavailable, report that to the user.
+Pin both the main agent and its subagents on every `exec`, `review`, `resume`, and `fork` with `-m gpt-6.3-astra -c agents.default_subagent_model="gpt-6.3-astra"`. For cheaper runs, lower `model_reasoning_effort`. If the pinned model is unavailable, report that to the user.
 
 ## Setup
 
@@ -50,7 +50,7 @@ The same routing table appears in all three delegation skills. It applies only a
 
 | Task | Send to | Why |
 |---|---|---|
-| Math, algorithms, proofs, complexity-critical code, once the problem is fully defined | Codex (`gpt-6.2-astra`) | Rigorous, careful derivations and solutions. Quality depends on the problem statement: before sending, write down inputs, constraints, objective, edge cases, and what must be proved or measured |
+| Math, algorithms, proofs, complexity-critical code, once the problem is fully defined | Codex (`gpt-6.3-astra`) | Rigorous, careful derivations and solutions. Quality depends on the problem statement: before sending, write down inputs, constraints, objective, edge cases, and what must be proved or measured |
 | Prose that people read: docs, articles, release notes, emails, UI copy, Chinese text; rewriting and translation. Also security and vulnerability audits, open-ended research, and a second opinion on complex architecture or code | Antigravity (Gemini 4 Carbon) | Natural, human-sounding writing; Carbon also explores hypotheses deeply and checks its own work against edge cases, which suits vulnerability audits, open-ended research, and independent reviews of architecture or code. Also suits high-volume batches at lower effort, since the subscription quota is generous |
 | Multi-step changes in a real repository carried through to passing checks; debugging; code review; long unattended runs; loosely specified tasks that need judgment; charts, screenshots, and frontend UI | Claude (Opus 5.5 or Fable 5.2) | Strong at end-to-end agentic coding and review in large codebases, at catching details that don't add up, and at reporting plainly what it did and what is still open |
 
@@ -119,7 +119,7 @@ Always pass `-s` explicitly: the user's Codex config may default to a wider sand
 ```bash
 [ -z "$AGENT_BRIDGE_PARENT" ] || { echo "refused: nested cross-agent delegation"; exit 1; }
 mkdir -p ~/.agent-bridge/logs/codex; LOG=~/.agent-bridge/logs/codex/$(date +%Y%m%d-%H%M%S)-$$.log
-AGENT_BRIDGE_PARENT=1 codex exec -s read-only -m gpt-6.2-astra -c agents.default_subagent_model="gpt-6.2-astra" --skip-git-repo-check - <<'CODEX_TASK' 2>"$LOG"
+AGENT_BRIDGE_PARENT=1 codex exec -s read-only -m gpt-6.3-astra -c agents.default_subagent_model="gpt-6.3-astra" --skip-git-repo-check - <<'CODEX_TASK' 2>"$LOG"
 Problem: given n closed intervals [l_i, r_i], find the size of the largest subset in which every two intervals share at least one point.
 Input: 1 <= n <= 2*10^5; integers 0 <= l_i <= r_i <= 10^9; intervals may repeat; touching endpoints count as sharing a point.
 Required: an O(n log n) algorithm, a proof that it is correct, and a Python function solve(intervals) -> int.
@@ -142,7 +142,7 @@ Permissions, one per run:
 
 Options:
 
-- `-c model_reasoning_effort="<level>"`: `low`, `medium`, `high`, `xhigh`, `max`, or `ultra` (maximum reasoning plus Codex's automatic task delegation). Omit to keep the user's configured default. Use low for lookups and mechanical edits, medium for routine work, high for complex implementation or debugging, xhigh or max for hard proofs, hard algorithm design, and tightly coupled problems.
+- `-c model_reasoning_effort="<level>"`: `low`, `medium`, `high`, `xhigh`, `max`, `ultra` (maximum reasoning plus Codex's automatic task delegation), or `persistent` (Codex keeps working on one long task without stopping, with a time budget of up to 24 hours). Omit to keep the user's configured default. Use low for lookups and mechanical edits, medium for routine work, high for complex implementation or debugging, xhigh or max for hard proofs, hard algorithm design, and tightly coupled problems. Use persistent only when the user asks for a long unattended run, state the deadline in the task, and start it in the background (see Host notes).
 - `-c service_tier="priority"`: Fast mode at higher usage; `"default"` turns it off for one run. Omit to keep the user's setting.
 - `-i <image>`: attach a screenshot or diagram (repeatable).
 - `--ephemeral`: no persisted session, so no continuation.
@@ -162,7 +162,7 @@ Progress of a running task: `tail -n 20 "$LOG"`. See Host notes for timeouts and
 
 ```bash
 [ -z "$AGENT_BRIDGE_PARENT" ] || { echo "refused: nested cross-agent delegation"; exit 1; }
-AGENT_BRIDGE_PARENT=1 codex exec review -m gpt-6.2-astra -c agents.default_subagent_model="gpt-6.2-astra" --uncommitted - <<'CODEX_TASK' 2>"$LOG"
+AGENT_BRIDGE_PARENT=1 codex exec review -m gpt-6.3-astra -c agents.default_subagent_model="gpt-6.3-astra" --uncommitted - <<'CODEX_TASK' 2>"$LOG"
 Focus on concurrency and error handling in the payment module.
 CODEX_TASK
 ```
@@ -177,12 +177,12 @@ The log header contains `session id: <uuid>`. Resume it so Codex keeps its conte
 
 ```bash
 [ -z "$AGENT_BRIDGE_PARENT" ] || { echo "refused: nested cross-agent delegation"; exit 1; }
-AGENT_BRIDGE_PARENT=1 codex exec resume <session-id> -m gpt-6.2-astra -c agents.default_subagent_model="gpt-6.2-astra" --skip-git-repo-check -c sandbox_mode="workspace-write" - <<'CODEX_TASK' 2>"$LOG"
+AGENT_BRIDGE_PARENT=1 codex exec resume <session-id> -m gpt-6.3-astra -c agents.default_subagent_model="gpt-6.3-astra" --skip-git-repo-check -c sandbox_mode="workspace-write" - <<'CODEX_TASK' 2>"$LOG"
 The acceptance check failed for the empty-input case. Fix it and rerun the relevant check.
 CODEX_TASK
 ```
 
-`codex exec fork <session-id> -m gpt-6.2-astra -c agents.default_subagent_model="gpt-6.2-astra" "<prompt>"` tries an alternative from the same starting point in a new session. Resumed sessions keep their earlier instructions; start a fresh task when that framing no longer fits.
+`codex exec fork <session-id> -m gpt-6.3-astra -c agents.default_subagent_model="gpt-6.3-astra" "<prompt>"` tries an alternative from the same starting point in a new session. Resumed sessions keep their earlier instructions; start a fresh task when that framing no longer fits.
 
 ## Verify
 
@@ -194,4 +194,4 @@ Recent runs: `ls -t ~/.agent-bridge/logs/codex | head`. Each file's header ident
 
 ## References
 
-Codex CLI 0.170.0 listed `gpt-6.2-astra` in `codex debug models` on 2026-11-19. Earlier checks against CLI 0.167.0 on 2026-11-10 covered the previous model pin and nesting guard by test runs; `exec review`, `fork`, `--approve-for-me`, and `--output-schema` from `codex exec --help` only. CLI: [non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode), [config reference](https://learn.chatgpt.com/codex/config-file/config-reference), [changelog](https://learn.chatgpt.com/docs/changelog). Prompting: [Using GPT-6](https://developers.openai.com/api/docs/guides/prompt-guidance), [Rethinking skills and prompts for GPT-6 Astra](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra), [Codex prompting](https://learn.chatgpt.com/docs/prompting).
+Codex CLI 0.177.3 listed `gpt-6.3-astra` in `codex debug models` on 2026-12-12, with the effort levels above; the model pin was checked by a test run, and `persistent` comes from that listing only and has not been run. Earlier checks against CLI 0.167.0 on 2026-11-10 covered the previous model pin and nesting guard by test runs; `exec review`, `fork`, `--approve-for-me`, and `--output-schema` from `codex exec --help` only. CLI: [non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode), [config reference](https://learn.chatgpt.com/codex/config-file/config-reference), [changelog](https://learn.chatgpt.com/docs/changelog). Prompting: [Using GPT-6](https://developers.openai.com/api/docs/guides/prompt-guidance), [Rethinking skills and prompts for GPT-6 Astra](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra), [Codex prompting](https://learn.chatgpt.com/docs/prompting).
